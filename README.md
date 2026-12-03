@@ -18,6 +18,27 @@ External links:
 
 # MPTCP version
 
+## Running the tests
+
+The MPTCP tests often need a recent kernel. The easiest way is to use the
+[mptcp-upstream-virtme-docker](https://github.com/multipath-tcp/mptcp-upstream-virtme-docker)
+image, which builds the kernel and runs the tests in a VM. From a kernel source
+tree, e.g. [mptcp_net-next](https://github.com/multipath-tcp/mptcp_net-next):
+
+```
+cd /path/to/kernel
+echo "run_packetdrill_all" > .virtme-exec-run  # only the packetdrill tests
+docker run -v "${PWD}:${PWD}:rw" -w "${PWD}" \
+  -v "/path/to/packetdrill:/opt/packetdrill:rw" -e INPUT_PACKETDRILL_NO_SYNC=1 \
+  --privileged --rm -it ghcr.io/multipath-tcp/mptcp-upstream-virtme-docker:latest \
+  auto-normal
+```
+
+The GitHub Actions validate the tests with the `export` branch of the MPTCP
+kernel tree. If a new test depends on kernel patches not in this branch yet,
+add a `Kernel-Ref: <ref>` line in the PR description (or in the commit message)
+to use another branch or tag, e.g. `Kernel-Ref: patchew/<Message-ID>`.
+
 ## Code-style
 
 The idea is to easily spot options, direction, by increasing spaces and aligning groups.
