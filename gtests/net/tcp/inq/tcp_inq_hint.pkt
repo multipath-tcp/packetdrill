@@ -1,0 +1,51 @@
+// TCP_CM_INQ with TCP, as a reference for mptcp/inq/mptcp_inq_hint.pkt
+--tolerance_usecs=100000
+`../../common/defaults.sh`
+
++0.0  socket(..., SOCK_STREAM, IPPROTO_TCP) = 3
++0.0  setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0    bind(3, ..., ...) = 0
++0    listen(3, 1) = 0
+
++0.0    <  S   0:0(0)                win 65535  <mss 1460, nop, nop, sackOK, nop, wscale 8>
++0.0    >  S.  0:0(0)        ack 1              <mss 1460, nop, nop, sackOK, nop, wscale 8>
++0.1    <   .  1:1(0)        ack 1   win 256
++0    accept(3, ..., ...) = 4
++0.0  setsockopt(4, SOL_TCP, TCP_INQ, [1], 4) = 0
+
++0.1    <  P.  1:101(100)    ack 1   win 256
++0.0    >   .  1:1(0)        ack 101
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=50}]}, 0) = 50
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=0}]}, 0) = 50
+
+// Data with a FIN
++0.1    < FP.  101:201(100)  ack 1   win 256
++0.0    >   .  1:1(0)        ack 202
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=51}]}, 0) = 50
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=1}]}, 0) = 50
+
+// EOF
++0.0  read(4, ..., 100) = 0
++0.0  ioctl(4, SIOCINQ, [0]) = 0
+
++0.1  close(4) = 0
