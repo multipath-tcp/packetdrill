@@ -1,0 +1,129 @@
+name: "MPTCP Packetdrill Tests"
+on:
+  push:
+    branches:
+      - 'mptcp-net-next'
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - 'mptcp-net-next'
+
+permissions: {}
+
+concurrency:
+  # a title edit doesn't trigger new tests: don't cancel the running ones
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ (github.event.action == 'edited' && !github.event.changes.body) && '-edit' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  KERNEL_REPO: "multipath-tcp/mptcp_net-next"
+  KERNEL_BRANCH: "export"
+
+jobs:
+  tests:
+    name: "Tests (normal)"
+    if: github.event.action != 'edited' || github.event.changes.body
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # to fetch code (actions/checkout)
+
+    steps:
+      - name: "Checkout Packetdrill"
+        uses: actions/checkout@v7
+        with:
+          path: packetdrill
+
+      - name: "Find kernel ref"
+        id: kernel
+        env:
+          TEXT: ${{ github.event_name == 'pull_request' && github.event.pull_request.body || github.event.head_commit.message }}
+        run: |
+          # e.g. 'Kernel-Ref: patchew/<Message-ID>' in the PR description
+          ref="$(printf '%s\n' "${TEXT}" | sed -n 's/^Kernel-Ref:[[:space:]]*\([^[:space:]]\+\)[[:space:]]*$/\1/p' | tail -n1)"
+          ref="${ref:-${KERNEL_BRANCH}}"
+          if [[ ! "${ref}" =~ ^[A-Za-z0-9._/@+=][A-Za-z0-9._/@+=-]*$ ]] ||
+             ! git check-ref-format --allow-onelevel "${ref}"; then
+            echo "::error::Invalid Kernel-Ref: '${ref}'"
+            exit 1
+          fi
+          echo "Kernel ref: ${ref}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+
+      - name: "Checkout kernel"
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.KERNEL_REPO }}
+          ref: ${{ steps.kernel.outputs.ref }}
+          path: kernel
+
+      - name: "Restore cache for CCache"
+        uses: actions/cache/restore@v6
+        id: restore-ccache
+        with:
+          path: ${{ github.workspace }}/kernel/.virtme/ccache
+          key: ${{ runner.os }}_packetdrill_${{ env.KERNEL_BRANCH }}-normal-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}_packetdrill_${{ env.KERNEL_BRANCH }}-normal-${{ github.run_id }}-${{ github.run_attempt }}-
+            ${{ runner.os }}_packetdrill_${{ env.KERNEL_BRANCH }}-normal-${{ github.run_id }}-
+            ${{ runner.os }}_packetdrill_${{ env.KERNEL_BRANCH }}-normal-
+
+      - name: "Docker image"
+        run: |
+          /usr/bin/docker pull ghcr.io/multipath-tcp/mptcp-upstream-virtme-docker:latest
+
+      - name: "Tests"
+        timeout-minutes: 60
+        working-directory: kernel
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          # only the Packetdrill tests, from this checkout
+          echo "run_packetdrill_all" > .virtme-exec-run
+
+          set -x
+          /usr/bin/docker run --privileged --rm \
+            -e "INPUT_CCACHE_MAXSIZE=250M" \
+            -e "INPUT_CCACHE_DIR=ccache" \
+            -e "INPUT_PACKETDRILL_NO_SYNC=1" \
+            -e "INPUT_BUILD_SKIP_SELFTESTS=1" \
+            -e "INPUT_BUILD_SKIP_BPFTESTS=1" \
+            -e "INPUT_TRACE=${RUNNER_DEBUG}" \
+            -e "INPUT_GCOV=0" \
+            -e "INPUT_CI_PRINT_EXIT_CODE=0" \
+            -e "GITHUB_SHA" -e "GITHUB_REF_NAME" -e "GITHUB_RUN_ID" \
+            -e GITHUB_ACTIONS=true -e CI=true \
+            --workdir "${PWD}" \
+            -v "${PWD}:${PWD}" \
+            -v "${GITHUB_WORKSPACE}/packetdrill:/opt/packetdrill:rw" \
+            ghcr.io/multipath-tcp/mptcp-upstream-virtme-docker:latest \
+              auto-normal
+
+      - name: "Publish conclusion"
+        if: always()
+        working-directory: kernel
+        env:
+          KERNEL_REF: ${{ steps.kernel.outputs.ref }}
+        run: |
+          set +e
+          if [ -s "conclusion.txt" ]; then
+            {
+              echo '## Packetdrill (normal)'
+              echo "Kernel: ${{ env.KERNEL_REPO }}@$(git rev-parse --short HEAD) (${KERNEL_REF})"
+              echo '### Conclusion'
+              cat "conclusion.txt"
+              echo ''
+              echo '### Summary'
+              echo '```'
+              cat "summary.txt"
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: "Save cache for CCache"
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/kernel/.virtme/ccache
+          key: ${{ steps.restore-ccache.outputs.cache-primary-key }}
