@@ -4,13 +4,15 @@ on:
     branches:
       - 'mptcp-net-next'
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - 'mptcp-net-next'
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # a title edit doesn't trigger new tests: don't cancel the running ones
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ (github.event.action == 'edited' && !github.event.changes.body) && '-edit' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -20,6 +22,7 @@ env:
 jobs:
   tests:
     name: "Tests (normal)"
+    if: github.event.action != 'edited' || github.event.changes.body
     runs-on: ubuntu-latest
     permissions:
       contents: read # to fetch code (actions/checkout)
@@ -30,11 +33,27 @@ jobs:
         with:
           path: packetdrill
 
+      - name: "Find kernel ref"
+        id: kernel
+        env:
+          TEXT: ${{ github.event_name == 'pull_request' && github.event.pull_request.body || github.event.head_commit.message }}
+        run: |
+          # e.g. 'Kernel-Ref: patchew/<Message-ID>' in the PR description
+          ref="$(printf '%s\n' "${TEXT}" | sed -n 's/^Kernel-Ref:[[:space:]]*\([^[:space:]]\+\)[[:space:]]*$/\1/p' | tail -n1)"
+          ref="${ref:-${KERNEL_BRANCH}}"
+          if [[ ! "${ref}" =~ ^[A-Za-z0-9._/@+=][A-Za-z0-9._/@+=-]*$ ]] ||
+             ! git check-ref-format --allow-onelevel "${ref}"; then
+            echo "::error::Invalid Kernel-Ref: '${ref}'"
+            exit 1
+          fi
+          echo "Kernel ref: ${ref}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+
       - name: "Checkout kernel"
         uses: actions/checkout@v7
         with:
           repository: ${{ env.KERNEL_REPO }}
-          ref: ${{ env.KERNEL_BRANCH }}
+          ref: ${{ steps.kernel.outputs.ref }}
           path: kernel
 
       - name: "Restore cache for CCache"
@@ -84,12 +103,14 @@ jobs:
       - name: "Publish conclusion"
         if: always()
         working-directory: kernel
+        env:
+          KERNEL_REF: ${{ steps.kernel.outputs.ref }}
         run: |
           set +e
           if [ -s "conclusion.txt" ]; then
             {
               echo '## Packetdrill (normal)'
-              echo "Kernel: ${{ env.KERNEL_REPO }}@$(git rev-parse --short HEAD) (${{ env.KERNEL_BRANCH }})"
+              echo "Kernel: ${{ env.KERNEL_REPO }}@$(git rev-parse --short HEAD) (${KERNEL_REF})"
               echo '### Conclusion'
               cat "conclusion.txt"
               echo ''
