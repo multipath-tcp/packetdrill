@@ -1,0 +1,33 @@
+// After a fallback, the FIN is counted in TCP_CM_INQ, not in SIOCINQ, as with TCP
+--tolerance_usecs=100000
+`../common/defaults.sh`
+
++0.0  socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0.0  setsockopt(3, SOL_TCP, TCP_INQ, [1], 4) = 0
++0.0  fcntl(3, F_SETFL, O_RDWR|O_NONBLOCK) = 0
++0.0  connect(3, ..., ...) = -1 EINPROGRESS (Operation now in progress)
+
+// Fallback to TCP: no MP_CAPABLE in the SYN-ACK
++0.0    >  S   0:0(0)                           <mss 1460, sackOK, TS val 100 ecr 0, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0.1    <  S.  0:0(0)        ack 1   win 65535  <mss 1460, nop, nop, sackOK, nop, wscale 8>
++0.0    >   .  1:1(0)        ack 1
++0.0  fcntl(3, F_SETFL, O_RDWR) = 0
+
++0.1    < FP.  1:101(100)    ack 1   win 256
++0.0    >   .  1:1(0)        ack 102
++0.0  ioctl(3, SIOCINQ, [100]) = 0
++0.0  recvmsg(3, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=51}]}, 0) = 50
++0.0  ioctl(3, SIOCINQ, [50]) = 0
++0.0  recvmsg(3, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=1}]}, 0) = 50
++0.0  ioctl(3, SIOCINQ, [0]) = 0
++0.0  read(3, ..., 100) = 0
