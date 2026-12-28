@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// The window can be closed before reaching SO_RCVLOWAT, while the receive
+// buffer is not almost full: the reader has to be woken up
+--tolerance_usecs=100000
+`../common/defaults.sh`
+
++0     socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0     setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0     setsockopt(3, SOL_SOCKET, SO_RCVBUF, [3200], 4) = 0
++0     bind(3, ..., ...) = 0
++0     listen(3, 1) = 0
+
++0       <  S   0:0(0)                 win 65535  <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0       >  S.  0:0(0)          ack 1             <mss 1460, nop, wscale 0, mpcapable v1 flags[flag_h] key[skey]>
++0.01    <   .  1:1(0)          ack 1  win 256    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0     accept(3, ..., ...) = 4
++0     setsockopt(4, SOL_SOCKET, SO_RCVLOWAT, [3200], 4) = 0
+
++0       <  P.  1:1441(1440)    ack 1  win 256    <dss dack8=1 dsn8=1    ssn=1    dll=1440 nocs, nop, nop>
++0~+0.2  >   .  1:1(0)          ack 1441 win 1440 <...>
++0     poll([{fd=4, events=POLLIN, revents=0}], 1, 0) = 0
+
++0       <  P.  1441:2881(1440) ack 1  win 256    <dss dack8=1 dsn8=1441 ssn=1441 dll=1440 nocs, nop, nop>
++0~+0.2  >   .  1:1(0)          ack 2881 win 0    <...>
+
+// Still below SO_RCVLOWAT
++0     poll([{fd=4, events=POLLIN, revents=POLLIN}], 1, 0) = 1
