@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// Small out-of-order segments use a lot more memory than what the window
+// accounts for: once acked by TCP, they must not be dropped, the receive buffer
+// can grow.
+--tolerance_usecs=100000
+`../common/defaults.sh`
+
+0.0     `sysctl -q net.ipv4.tcp_rmem="4096 4096 15728640"`
+
++0.0    socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0.0    setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0.0    bind(3, ..., ...) = 0
++0.0    listen(3, 1) = 0
+
++0.0      <  S   0:0(0)            win 65535  <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0.0      >  S.  0:0(0)    ack 1              <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.1      <   .  1:1(0)    ack 1   win 256    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0.0    accept(3, ..., ...) = 4
+
+// In order first: the MPTCP-level window is then announced
++0.0      <  P.  1:101(100)    ack 1  win 256  <dss dack8=1 dsn8=1   ssn=1   dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 101         <dss dack8=101 nocs>
+
+// Reverse order at the MPTCP level: these segments cannot be coalesced
++0.0      <  P.  101:201(100)  ack 1  win 256  <dss dack8=1 dsn8=801 ssn=101 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 201         <dss dack8=101 nocs>
++0.0      <  P.  201:301(100)  ack 1  win 256  <dss dack8=1 dsn8=701 ssn=201 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 301         <dss dack8=101 nocs>
++0.0      <  P.  301:401(100)  ack 1  win 256  <dss dack8=1 dsn8=601 ssn=301 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 401         <dss dack8=101 nocs>
++0.0      <  P.  401:501(100)  ack 1  win 256  <dss dack8=1 dsn8=501 ssn=401 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 501         <dss dack8=101 nocs>
++0.0      <  P.  501:601(100)  ack 1  win 256  <dss dack8=1 dsn8=401 ssn=501 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 601         <dss dack8=101 nocs>
++0.0      <  P.  601:701(100)  ack 1  win 256  <dss dack8=1 dsn8=301 ssn=601 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 701         <dss dack8=101 nocs>
++0.0      <  P.  701:801(100)  ack 1  win 256  <dss dack8=1 dsn8=201 ssn=701 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 801         <dss dack8=101 nocs>
+
+// The hole is filled: everything is acked at the MPTCP level
++0.0      <  P.  801:901(100)  ack 1  win 256  <dss dack8=1 dsn8=101 ssn=801 dll=100 nocs, nop, nop>
++0.0~+0.2 >   .  1:1(0)        ack 901         <dss dack8=901 nocs>
+
++0.0    read(4, ..., 2000) = 900
