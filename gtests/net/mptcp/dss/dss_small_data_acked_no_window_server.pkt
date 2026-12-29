@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// New data can be added to a fragment already sent: once this part is acked, its
+// memory has to be freed, even if the new data cannot be sent yet
+--tolerance_usecs=50000
+`../common/defaults.sh`
+
++0     socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0     setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0     bind(3, ..., ...) = 0
++0     listen(3, 1) = 0
+
++0       <  S   0:0(0)               win 4000  <mss 1460, nop, wscale 0, mpcapable v1 flags[flag_h] nokey>
++0       >  S.  0:0(0)        ack 1            <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.01    <   .  1:1(0)        ack 1  win 4000  <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0     accept(3, ..., ...) = 4
++0     setsockopt(4, SOL_SOCKET, SO_SNDBUF, [4000], 4) = 0
++0       <   .  1:1(0)        ack 1  win 4000  <dss dack8=1 nocs>
+
+// The first one fills the window, the second one has to wait
++0     write(4, ..., 4000) = 4000
++0       >   .  1:2873(2872)    ack 1          <...>
++0       >  P.  2873:4001(1128) ack 1          <...>
++0     write(4, ..., 3900) = 3900
++0     poll([{fd=4, events=POLLOUT, revents=0}], 1, 0) = 0
+
+// Everything sent is acked, but the window is closed
++0.01    <   .  1:1(0)        ack 4001 win 0   <dss dack8=4001 nocs>
++0     poll([{fd=4, events=POLLOUT, revents=POLLOUT}], 1, 0) = 1
