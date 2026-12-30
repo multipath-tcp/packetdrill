@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// Small writes, sent in different packets, then acked by TCP but not by MPTCP,
+// e.g. dropped by the receiver over its memory limits: resent together
+--tolerance_usecs=50000
+`../common/defaults.sh`
+
++0     socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0     setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0     bind(3, ..., ...) = 0
++0     listen(3, 1) = 0
+
++0       <  S   0:0(0)             win 65535  <mss 1460, sackOK, nop, nop, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0       >  S.  0:0(0)      ack 1             <mss 1460, nop, nop, sackOK, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.01    <   .  1:1(0)      ack 1  win 257    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0     accept(3, ..., ...) = 4
++0     setsockopt(4, SOL_TCP, TCP_NODELAY, [1], 4) = 0
+
++0     write(4, ..., 100) = 100
++0       >  P.  1:101(100)  ack 1             <dss dack4=1 dsn8=1 ssn=1 dll=100 nocs, nop, nop>
++0     write(4, ..., 200) = 200
++0       >  P.  101:301(200) ack 1            <dss dack4=1 dsn8=101 ssn=101 dll=200 nocs, nop, nop>
++0.01    <   .  1:1(0)      ack 301  win 257  <dss dack8=1 nocs>
+
+// MPTCP-level retransmission
++0.2     >  P.  301:601(300) ack 1            <dss dack4=1 dsn8=1 ssn=301 dll=300 nocs, nop, nop>
++0.01    <   .  1:1(0)      ack 601  win 257  <dss dack8=301 nocs>

@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// The receive buffer can be full before reaching SO_RCVLOWAT, because the skbs
+// use more memory than their data: the reader has to be woken up
+--tolerance_usecs=100000
+`../common/defaults.sh`
+
++0     socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0     setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0     setsockopt(3, SOL_SOCKET, SO_RCVBUF, [10000], 4) = 0
++0     bind(3, ..., ...) = 0
++0     listen(3, 1) = 0
+
++0       <  S   0:0(0)                win 65535  <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0       >  S.  0:0(0)         ack 1             <mss 1460, nop, wscale 0, mpcapable v1 flags[flag_h] key[skey]>
++0.01    <   .  1:1(0)         ack 1  win 256    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0     accept(3, ..., ...) = 4
++0     setsockopt(4, SOL_SOCKET, SO_RCVLOWAT, [10000], 4) = 0
+
++0       <  P.  1:901(900)     ack 1  win 256    <dss dack8=1 dsn8=1    ssn=1    dll=900 nocs, nop, nop>
++0     poll([{fd=4, events=POLLIN, revents=0}], 1, 0) = 0
+
++0       <  P.  901:1801(900)  ack 1  win 256    <dss dack8=1 dsn8=901  ssn=901  dll=900 nocs, nop, nop>
++0       <  P.  1801:2701(900) ack 1  win 256    <dss dack8=1 dsn8=1801 ssn=1801 dll=900 nocs, nop, nop>
++0       <  P.  2701:3601(900) ack 1  win 256    <dss dack8=1 dsn8=2701 ssn=2701 dll=900 nocs, nop, nop>
++0       <  P.  3601:4501(900) ack 1  win 256    <dss dack8=1 dsn8=3601 ssn=3601 dll=900 nocs, nop, nop>
++0       <  P.  4501:5401(900) ack 1  win 256    <dss dack8=1 dsn8=4501 ssn=4501 dll=900 nocs, nop, nop>
++0       <  P.  5401:6301(900) ack 1  win 256    <dss dack8=1 dsn8=5401 ssn=5401 dll=900 nocs, nop, nop>
++0       <  P.  6301:7201(900) ack 1  win 256    <dss dack8=1 dsn8=6301 ssn=6301 dll=900 nocs, nop, nop>
++0       <  P.  7201:8101(900) ack 1  win 256    <dss dack8=1 dsn8=7201 ssn=7201 dll=900 nocs, nop, nop>
+
+// Still below SO_RCVLOWAT
++0     poll([{fd=4, events=POLLIN, revents=POLLIN}], 1, 0) = 1

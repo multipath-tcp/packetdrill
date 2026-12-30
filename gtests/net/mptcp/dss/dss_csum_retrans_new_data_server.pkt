@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// With checksums, an MPTCP-level retransmission can also send new data: once
+// acked, everything has to be freed, even if nothing has been pushed in between
+--tolerance_usecs=50000
+`../common/defaults.sh`
+
++0     socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0     setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0     bind(3, ..., ...) = 0
++0     listen(3, 1) = 0
+
++0       <  addr[caddr0] > addr[saddr0]  S   0:0(0)                win 65535  <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_a, flag_h] nokey>
++0       >                               S.  0:0(0)         ack 1             <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.01    <                                .  1:1(0)         ack 1  win 15     <mpcapable v1 flags[flag_a, flag_h] key[ckey=2, skey]>
++0     accept(3, ..., ...) = 4
++0     setsockopt(4, SOL_SOCKET, SO_SNDBUF, [2000], 4) = 0
++0       <                                .  1:1(0)         ack 1  win 15     <dss dack8=1 nocs>
+
+// A backup subflow: with it, packets without any MPTCP option are accepted
++0       <  addr[caddr1] > addr[saddr0]  S   0:0(0)                win 65535  <mss 1460, nop, wscale 8, mp_join_syn backup=1 address_id=1 token=sha256_32(skey)>
++0       >                               S.  0:0(0)         ack 1             <mss 1460, nop, wscale 8, mp_join_syn_ack address_id=1 sender_hmac=auto>
++0.01    <                                .  1:1(0)         ack 1  win 15     <mp_join_ack sender_hmac=auto>
++0       >                                .  1:1(0)         ack 1             <dss dack4=1 nocs>
+
+// Limited by the window
++0     write(4, ..., 6000) = 6000
++0       >  addr[saddr0] > addr[caddr0]   .  1:1437(1436)    ack 1            <...>
++0       >  addr[saddr0] > addr[caddr0]   .  1437:2873(1436) ack 1            <...>
++0       >  addr[saddr0] > addr[caddr0]  P.  2873:3841(968)  ack 1            <...>
+
+// The window is bigger, but the send buffer is full
++0.01    <  addr[caddr0] > addr[saddr0]   .  1:1(0)         ack 1    win 256  <dss dack8=1001 nocs>
+// Only acked at the TCP level: nothing is pushed
++0.01    <  addr[caddr0] > addr[saddr0]   .  1:1(0)         ack 3841 win 256
+
+// MPTCP-level retransmission, with new data
++0.1~+0.7 > addr[saddr0] > addr[caddr0]  P.  3841:6713(2872) ack 1           <...>
++0       >  addr[saddr0] > addr[caddr0]  P.  6713:8841(2128) ack 1           <...>
++0     poll([{fd=4, events=POLLOUT, revents=0}], 1, 0) = 0
+
+// All acked at the MPTCP level: the memory is freed
++0.01    <  addr[caddr0] > addr[saddr0]   .  1:1(0)         ack 3841 win 256  <dss dack8=6001 nocs>
++0     poll([{fd=4, events=POLLOUT, revents=POLLOUT}], 1, 0) = 1
