@@ -3538,8 +3538,11 @@ static int yield(void)
 static void enqueue_system_call(
 	struct state *state, struct event *event, struct syscall_spec *syscall)
 {
+	const int MAX_YIELDS = 10;
+	const int POLL_USECS = 50;
 	char *error = NULL;
 	bool done = false;
+	int yields = 0;
 
 	/* Wait if there are back-to-back blocking system calls. */
 	if (await_idle_thread(state)) {
@@ -3574,6 +3577,11 @@ static void enqueue_system_call(
 		run_unlock(state);
 		if (yield() != 0)
 			die_perror("yield");
+		/* With a real-time priority, only sleeping lets the kernel
+		 * threads run, e.g. the one having the lock of the socket.
+		 */
+		if (++yields > MAX_YIELDS)
+			usleep(POLL_USECS);
 
 		DEBUGP("main thread: checking syscall thread state\n");
 		if (is_thread_sleeping(getpid(), thread_id))
