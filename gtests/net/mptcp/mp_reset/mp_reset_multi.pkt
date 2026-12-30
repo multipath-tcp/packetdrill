@@ -6,6 +6,7 @@
 
 +0    socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
 +0    setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0    `nstat -n`
 
 +0    bind(3, ..., ...) = 0
 +0    listen(3, 1) = 0
@@ -32,6 +33,7 @@
 
 // send rst option.  RST is not set, so it should have no effect.
 +0      <                                .  1002:1002(0)     ack 1     win 256    <mp_reset 1>
++0      `test $(nstat -zjs | jq '.kernel.MPTcpExtOptInvalid') -eq 1`
 
 // again, this time with RST but out of window.
 +0.1    <                               R.  3001:3001(0)               win 450    <mp_reset 1>

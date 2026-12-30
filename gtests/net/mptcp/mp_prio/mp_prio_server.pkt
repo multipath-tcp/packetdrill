@@ -4,6 +4,7 @@
 
 +0.0  socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
 +0.0  setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0.0  `nstat -n`
 +0.0  fcntl(3, F_GETFL) = 0x2 (flags O_RDWR)
 +0.0  fcntl(3, F_SETFL, O_RDWR|O_NONBLOCK) = 0
 
@@ -42,6 +43,7 @@
 +0.0    >  addr[saddr1] > addr[caddr1]  P.  1:101(100)    ack 11            <nop, nop, TS val 448955294 ecr 448955294,   dss dack4=15  dsn8=1 ssn=1 dll=100 nocs, nop, nop>
 // silently refuse v0 mp_prio
 +0.1    <  addr[caddr1] > addr[saddr1]   .  11:11(0)      ack 101  win 256                                              <dss dack8=101 nocs, mp_prio backup=1 address_id=1>
++0.0    `test $(nstat -zjs | jq '.kernel.MPTcpExtOptInvalid') -eq 1`
 +0.0  write(4, ..., 100) = 100
 +0.0    >  addr[saddr1] > addr[caddr1]  P.  101:201(100)  ack 11            <nop, nop, TS val 448955294 ecr 448955294,   dss dack4=15  dsn8=101 ssn=101 dll=100 nocs, nop, nop>
 +0.1    <  addr[caddr1] > addr[saddr1]   .  11:11(0)      ack 201  win 256                                              <dss dack8=201 nocs>
