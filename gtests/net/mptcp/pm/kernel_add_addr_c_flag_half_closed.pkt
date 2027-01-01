@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// An ADD_ADDR received after a shutdown should not mark the 'subflow' endpoint
+// as used, even with the C flag: no new subflows can be created.
+
+--tolerance_usecs=100000
+`../common/defaults.sh
+ sysctl -wq net.ipv4.tcp_timestamps=0`
+
+// C flag special case: no ADD_ADDR accepted by default
++0    `../common/multi-ep.sh -e 1 -m subflow
+       ip mptcp limits set add_addr_accepted 0 subflows 8`
+
++0    socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0    fcntl(3, F_GETFL) = 0x2 (flags O_RDWR)
++0    fcntl(3, F_SETFL, O_RDWR|O_NONBLOCK) = 0
+
++0    connect(3, ..., ...) = -1 EINPROGRESS (Operation now in progress)
++0    >  S   0:0(0)                  <mss 1460, nop, nop, sackOK, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0.1  <  S.  0:0(0)  ack 1  win 65535 <mss 1460, nop, nop, sackOK, nop, wscale 8, mpcapable v1 flags[flag_c, flag_h] key[skey=2]>
++0    >   .  1:1(0)  ack 1           <mpcapable v1 flags[flag_h] key[ckey, skey]>
+
+// fully established
++0.1  <  P.  1:101(100)    ack 1    win 256  <dss dack8=1 dsn8=1 ssn=1 dll=100 nocs, nop, nop>
++0    >   .  1:1(0)        ack 101           <dss dack8=101 nocs>
+
+// half-closed
++0.1  shutdown(3, SHUT_WR) = 0
++0    >   .  1:1(0)        ack 101           <dss dack8=101 dsn8=1 ssn=0 dll=1 nocs fin, nop, nop>
++0.1  <   .  101:101(0)    ack 1    win 256  <dss dack8=2 nocs>
+
+// new address announced: only echoed
++0.1  <   .  101:101(0)    ack 1    win 256  <add_address address_id=1 addr[saddr1] hmac=auto>
++0    >   .  1:1(0)        ack 101           <add_address address_id=1 addr[saddr1] addr_echo>
++0.1  `! ss -inmHM | grep "local_addr_used:[1-9]"`

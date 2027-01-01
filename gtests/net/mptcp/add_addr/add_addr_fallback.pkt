@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0
+//
+// A pending ADD_ADDR can no longer be sent after a fallback to TCP: its timer
+// should be stopped, without sending an extra ACK.
+
+--tolerance_usecs=100000
+`../common/defaults.sh
+ sysctl -wq net.ipv4.tcp_timestamps=0`
+
++0    `../common/multi-ep.sh -e 1 -m signal`
+
++0    socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0    setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0    bind(3, ..., ...) = 0
++0    listen(3, 1) = 0
+
++0    <  S   0:0(0)               win 65535  <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0    >  S.  0:0(0)      ack 1               <mss 1460, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.01 <   .  1:1(0)      ack 1    win 256    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0    accept(3, ..., ...) = 4
++0    >   .  1:1(0)      ack 1               <add_address address_id=1 addr[saddr0] hmac=auto>
+
+// options dropped by a middlebox: fallback to TCP
++0.05 <  P.  1:101(100)  ack 1    win 256
++0    >   .  1:1(0)      ack 101
+
+// no extra ACK in between, from the ADD_ADDR timer
++1    <  P.  101:201(100) ack 1   win 256
++0    >   .  1:1(0)       ack 201
++0    `test $(nstat -zjs | jq '.kernel.MPTcpExtDssFallback') -eq 1`
