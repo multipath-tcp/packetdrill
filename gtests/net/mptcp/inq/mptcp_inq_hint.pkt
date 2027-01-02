@@ -1,0 +1,54 @@
+// TCP_CM_INQ reports the bytes left to read, plus one after a DATA_FIN
+--tolerance_usecs=100000
+`../common/defaults.sh`
+
++0.0  socket(..., SOCK_STREAM, IPPROTO_MPTCP) = 3
++0.0  setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0    bind(3, ..., ...) = 0
++0    listen(3, 1) = 0
+
++0.0    <  S   0:0(0)                win 65535  <mss 1460, nop, nop, sackOK, nop, wscale 8, mpcapable v1 flags[flag_h] nokey>
++0.0    >  S.  0:0(0)        ack 1   win 65535  <mss 1460, nop, nop, sackOK, nop, wscale 8, mpcapable v1 flags[flag_h] key[skey]>
++0.1    <   .  1:1(0)        ack 1   win 256    <mpcapable v1 flags[flag_h] key[ckey=2, skey]>
++0    accept(3, ..., ...) = 4
++0.0  setsockopt(4, SOL_TCP, TCP_INQ, [1], 4) = 0
+
++0.0    <  P.  1:3(2)        ack 1   win 256    <mpcapable v1 flags[flag_h] key[skey, ckey] mpcdatalen 2, nop, nop>
++0.0    >   .  1:1(0)        ack 3              <dss dack8=3 dll=0 nocs>
++0.1    <  P.  3:101(98)     ack 1   win 256    <dss dack8=1 dsn8=3 ssn=3 dll=98 nocs, nop, nop>
++0.0    >   .  1:1(0)        ack 101            <dss dack8=101 dll=0 nocs>
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=50}]}, 0) = 50
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=0}]}, 0) = 50
+
+// Data with a DATA_FIN, without FIN: the DATA_FIN is acked once processed
++0.1    <  P.  101:201(100)  ack 1   win 256    <dss dack8=1 dsn8=101 ssn=101 dll=101 nocs fin, nop, nop>
++0.0    >   .  1:1(0)        ack 201            <dss dack8=201 dll=0 nocs>
++0.0    >   .  1:1(0)        ack 201            <dss dack8=202 dll=0 nocs>
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=51}]}, 0) = 50
++0.0  recvmsg(4, {msg_name(...)=...,
+                  msg_iov(1)=[{..., 50}],
+                  msg_flags=0,
+                  msg_control=[{cmsg_level=SOL_TCP,
+                               cmsg_type=TCP_CM_INQ,
+                               cmsg_data=1}]}, 0) = 50
+
+// EOF
++0.0  read(4, ..., 100) = 0
++0.0  ioctl(4, SIOCINQ, [0]) = 0
+
++0.1  close(4) = 0

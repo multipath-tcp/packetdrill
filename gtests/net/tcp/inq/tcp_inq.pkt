@@ -1,0 +1,33 @@
+// SIOCINQ with TCP, as a reference for mptcp/inq/mptcp_inq.pkt
+--tolerance_usecs=100000
+`../../common/defaults.sh`
+
++0.0  socket(..., SOCK_STREAM, IPPROTO_TCP) = 3
++0.0  setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
++0    bind(3, ..., ...) = 0
++0    listen(3, 1) = 0
+
++0.0    <  S   0:0(0)                win 65535  <mss 1460, nop, nop, sackOK, nop, wscale 8>
++0.0    >  S.  0:0(0)        ack 1              <mss 1460, nop, nop, sackOK, nop, wscale 8>
++0.1    <   .  1:1(0)        ack 1   win 256
++0    accept(3, ..., ...) = 4
++0.0  ioctl(4, SIOCINQ, [0]) = 0
+
++0.1    <  P.  1:101(100)    ack 1   win 256
++0.0    >   .  1:1(0)        ack 101
++0.0  ioctl(4, SIOCINQ, [100]) = 0
++0.0  read(4, ..., 50) = 50
++0.0  ioctl(4, SIOCINQ, [50]) = 0
+
+// FIN: not counted
++0.1    <  F.  101:101(0)    ack 1   win 256
++0.0    >   .  1:1(0)        ack 102
++0.0  ioctl(4, SIOCINQ, [50]) = 0
++0.0  read(4, ..., 50) = 50
++0.0  ioctl(4, SIOCINQ, [0]) = 0
+
+// EOF
++0.0  read(4, ..., 100) = 0
++0.0  ioctl(4, SIOCINQ, [0]) = 0
+
++0.1  close(4) = 0
